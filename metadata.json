@@ -1,0 +1,6 @@
+{
+  "name": "SPEED",
+  "description": "Монгол Улсад зориулсан нэгдсэн шуурхай тусламж, SOS дуудлагын ухаалаг платформ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

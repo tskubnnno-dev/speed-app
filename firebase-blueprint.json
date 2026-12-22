@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated SPEED citizen, dispatcher, manager, or rescue team profile",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full display name in Mongolian"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Mongolian phone number (+976)"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["CITIZEN", "DISPATCHER", "MANAGER", "RESCUE_TEAM", "ADMIN"]
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Optional assigned organization identifier"
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "Marks whether the profile operates in demo mode"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        }
+      },
+      "required": ["userId", "displayName", "phoneNumber", "role", "isDemo", "createdAt", "updatedAt"]
+    },
+    "EmergencyCall": {
+      "title": "EmergencyCall",
+      "description": "User-scoped SOS emergency call record synced to Firestore",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Caller phone number (+976)"
+        },
+        "organizationId": {
+          "type": "string",
+          "description": "Routed emergency organization ID"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["MEDICAL", "POLICE", "FIRE", "RESCUE", "DISASTER", "OTHER"]
+        },
+        "description": {
+          "type": "string",
+          "description": "Caller description of the emergency"
+        },
+        "address": {
+          "type": "string",
+          "description": "Human-readable Mongolian address"
+        },
+        "latitude": {
+          "type": "number",
+          "description": "GPS latitude"
+        },
+        "longitude": {
+          "type": "number",
+          "description": "GPS longitude"
+        },
+        "locationAccuracy": {
+          "type": "number",
+          "description": "Accuracy radius in meters"
+        },
+        "locationUpdatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp for latest location update"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SENT", "RECEIVED", "REVIEWING", "ASSIGNED", "EN_ROUTE", "ON_SCENE", "RESOLVED", "CANCELLED"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW"]
+        },
+        "assignedTeamId": {
+          "type": "string",
+          "description": "Optional assigned rescue team identifier"
+        },
+        "isDemo": {
+          "type": "boolean",
+          "description": "Demo flag; demo SOS never triggers real dispatch"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "phoneNumber",
+        "organizationId",
+        "category",
+        "description",
+        "address",
+        "latitude",
+        "longitude",
+        "locationAccuracy",
+        "locationUpdatedAt",
+        "status",
+        "priority",
+        "isDemo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Real-time status notification for a user's SOS call",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "callId": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SENT", "RECEIVED", "REVIEWING", "ASSIGNED", "EN_ROUTE", "ON_SCENE", "RESOLVED", "CANCELLED", "ESCALATION"]
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "callId", "title", "message", "status", "isRead", "isDemo", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit log entry for emergency call changes",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string"
+        },
+        "callId": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "actorName": {
+          "type": "string"
+        },
+        "details": {
+          "type": "string"
+        },
+        "isDemo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "callId", "action", "actorName", "details", "isDemo", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document isolated strictly to owner UID"
+    },
+    "/users/{userId}/emergencyCalls/{callId}": {
+      "schema": { "$ref": "#/entities/EmergencyCall" },
+      "description": "Emergency SOS calls scoped strictly to owning user UID"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "SOS status notifications scoped strictly to owning user UID"
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit trail scoped strictly to owning user UID"
+    }
+  }
+}

@@ -1,0 +1,205 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidRole(role) {
+      return role in ['CITIZEN', 'DISPATCHER', 'MANAGER', 'RESCUE_TEAM', 'ADMIN'];
+    }
+
+    function isValidCategory(category) {
+      return category in ['MEDICAL', 'POLICE', 'FIRE', 'RESCUE', 'DISASTER', 'OTHER'];
+    }
+
+    function isValidCallStatus(status) {
+      return status in ['SENT', 'RECEIVED', 'REVIEWING', 'ASSIGNED', 'EN_ROUTE', 'ON_SCENE', 'RESOLVED', 'CANCELLED'];
+    }
+
+    function isValidPriority(priority) {
+      return priority in ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'];
+    }
+
+    function isValidNotificationStatus(status) {
+      return status in ['SENT', 'RECEIVED', 'REVIEWING', 'ASSIGNED', 'EN_ROUTE', 'ON_SCENE', 'RESOLVED', 'CANCELLED', 'ESCALATION'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 4 && data.phoneNumber.size() <= 24 &&
+        isValidRole(data.role) &&
+        (!('organizationId' in data) || (data.organizationId is string && data.organizationId.size() <= 64)) &&
+        data.isDemo is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidEmergencyCall(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.phoneNumber is string && data.phoneNumber.size() >= 4 && data.phoneNumber.size() <= 24 &&
+        data.organizationId is string && data.organizationId.size() >= 1 && data.organizationId.size() <= 64 &&
+        isValidCategory(data.category) &&
+        data.description is string && data.description.size() <= 1500 &&
+        data.address is string && data.address.size() <= 300 &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        data.locationAccuracy is number && data.locationAccuracy >= 0 && data.locationAccuracy <= 50000 &&
+        isValidTimestamp(data.locationUpdatedAt) &&
+        isValidCallStatus(data.status) &&
+        isValidPriority(data.priority) &&
+        (!('assignedTeamId' in data) || (data.assignedTeamId is string && data.assignedTeamId.size() <= 64)) &&
+        data.isDemo is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotificationItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.callId is string && data.callId.size() >= 1 && data.callId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 600 &&
+        isValidNotificationStatus(data.status) &&
+        data.isRead is bool &&
+        data.isDemo is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.callId is string && data.callId.size() >= 1 && data.callId.size() <= 128 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 100 &&
+        data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120 &&
+        data.details is string && data.details.size() <= 600 &&
+        data.isDemo is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // 1. User profiles (PII strictly isolated to owner UID)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'phoneNumber', 'role', 'isDemo', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'phoneNumber', 'role', 'organizationId', 'isDemo', 'createdAt', 'updatedAt']) &&
+        incoming().role == 'CITIZEN';
+
+      allow update: if isValidUserProfile(incoming(), userId) &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phoneNumber', 'organizationId', 'isDemo', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // 2. Emergency calls scoped to owner UID
+      match /emergencyCalls/{callId} {
+        allow get: if isValidId(userId) && isValidId(callId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(callId) &&
+          isOwner(userId) &&
+          isValidEmergencyCall(incoming(), userId) &&
+          incoming().keys().hasAll([
+            'userId', 'phoneNumber', 'organizationId', 'category', 'description',
+            'address', 'latitude', 'longitude', 'locationAccuracy', 'locationUpdatedAt',
+            'status', 'priority', 'isDemo', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'phoneNumber', 'organizationId', 'category', 'description',
+            'address', 'latitude', 'longitude', 'locationAccuracy', 'locationUpdatedAt',
+            'status', 'priority', 'assignedTeamId', 'isDemo', 'createdAt', 'updatedAt'
+          ]);
+
+        allow update: if isValidEmergencyCall(incoming(), userId) &&
+          isValidId(userId) &&
+          isValidId(callId) &&
+          isOwner(userId) &&
+          existing().status != 'RESOLVED' &&
+          existing().status != 'CANCELLED' &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'priority', 'assignedTeamId', 'description',
+              'address', 'latitude', 'longitude', 'locationAccuracy',
+              'locationUpdatedAt', 'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId) && isValidId(callId) && isOwner(userId);
+      }
+
+      // 3. Notifications scoped to owner UID
+      match /notifications/{notificationId} {
+        allow get: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(notificationId) &&
+          isOwner(userId) &&
+          isValidNotificationItem(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'callId', 'title', 'message', 'status', 'isRead', 'isDemo', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'callId', 'title', 'message', 'status', 'isRead', 'isDemo', 'createdAt']);
+
+        allow update: if isValidNotificationItem(incoming(), userId) &&
+          isValidId(userId) &&
+          isValidId(notificationId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+
+        allow delete: if isValidId(userId) && isValidId(notificationId) && isOwner(userId);
+      }
+
+      // 4. Immutable audit logs scoped to owner UID
+      match /auditLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) &&
+          isValidId(logId) &&
+          isOwner(userId) &&
+          isValidAuditLog(incoming(), userId) &&
+          incoming().keys().hasAll(['userId', 'callId', 'action', 'actorName', 'details', 'isDemo', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'callId', 'action', 'actorName', 'details', 'isDemo', 'createdAt']);
+
+        allow update, delete: if false;
+      }
+    }
+  }
+}

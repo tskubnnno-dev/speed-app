@@ -1,0 +1,104 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --color-speed-navy: #10243A;
+  --color-speed-navy-light: #1C3858;
+  --color-speed-navy-dark: #091624;
+  --color-speed-white: #FFFFFF;
+  --color-speed-gray: #F4F6F8;
+  --color-speed-border: #DCE2E9;
+  --color-speed-divider: #E7ECF1;
+
+  --color-speed-sos: #E53935;
+  --color-speed-sos-dark: #B71C1C;
+  --color-speed-sos-soft: #FDECEC;
+
+  --color-speed-blue: #2778D4;
+  --color-speed-blue-soft: #EAF3FD;
+
+  --color-speed-green: #24966D;
+  --color-speed-green-soft: #E8F6F0;
+
+  --color-speed-orange: #F87117;
+  --color-speed-orange-soft: #FFF1E7;
+
+  --color-speed-police: #1A4E8A;
+  --color-speed-fire: #EF6C00;
+  --color-speed-rescue: #00796B;
+  --color-speed-disaster: #5E35B1;
+  --color-speed-other: #455A64;
+
+  --color-text-secondary: #4D6073;
+  --color-text-muted: #7B8C9E;
+
+  --font-display: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #F4F6F8;
+  color: #10243A;
+  margin: 0;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+@keyframes sosPulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  100% {
+    transform: scale(1.32);
+    opacity: 0;
+  }
+}
+
+.animate-sos-pulse {
+  animation: sosPulse 1.5s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+
+.animate-sos-pulse-delayed {
+  animation: sosPulse 1.5s cubic-bezier(0.2, 0.6, 0.3, 1) infinite 0.55s;
+}
+
+/* Keep Leaflet controls neatly beneath modals */
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 1;
+  border-radius: 1rem;
+}
+
+.leaflet-top,
+.leaflet-bottom {
+  z-index: 400;
+}
+
+/* Clean custom scrollbars for enterprise panels */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
